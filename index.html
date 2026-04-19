@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ping Map</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #0d1224;
+    overflow: hidden;
+  }
+  svg {
+    display: block;
+    width: 100%; height: 100%;
+  }
+  .country { stroke: #1a1a1a; stroke-width: 0.3px; }
+  .sphere { fill: #0d1224; }
+  #legend {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .legend-swatch {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 2px;
+  }
+  .legend-label {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 115px;
+  }
+  .legend-range {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    color: #9a9a9a;
+    font-weight: 400;
+  }
+  #tooltip {
+    position: fixed;
+    z-index: 10;
+    display: none;
+    pointer-events: none;
+    padding: 6px 10px;
+    border: 1px solid #2b2b2b;
+    border-radius: 3px;
+    background: rgba(10, 10, 18, 0.9);
+    color: #e6e6e6;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<svg id="map"></svg>
+<div id="legend">
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#1a3a6e"></div>
+    <span class="legend-label" style="color:#4a7adf">host server</span>
+    <span class="legend-range">Germany</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#145214"></div>
+    <span class="legend-label" style="color:#145214">excellent</span>
+    <span class="legend-range">&lt; 15 ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#27a827"></div>
+    <span class="legend-label" style="color:#27a827">great</span>
+    <span class="legend-range">15 – 24 ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#27a827"></div>
+    <span class="legend-label" style="color:#27a827">good</span>
+    <span class="legend-range">25 – 49 ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#e8c800"></div>
+    <span class="legend-label" style="color:#e8c800">okay playable but noticable lag</span>
+    <span class="legend-range">50 – 79 ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#d06000"></div>
+    <span class="legend-label" style="color:#d06000">high ping</span>
+    <span class="legend-range">80 – 149 ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#bb1a00"></div>
+    <span class="legend-label" style="color:#bb1a00">bad</span>
+    <span class="legend-range">150 – 249 ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#3a0000"></div>
+    <span class="legend-label" style="color:#3a0000">unplayable don't even try 💀</span>
+    <span class="legend-range">250+ ms</span>
+  </div>
+  <div class="legend-row">
+    <div class="legend-swatch" style="background:#3a3a3a"></div>
+    <span class="legend-label" style="color:#6a6a6a">no data yeah</span>
+    <span class="legend-range"></span>
+  </div>
+</div>
+<div id="tooltip"></div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script>
+// Numeric ISO 3166-1 codes → ping ms (or 'HOST')
+const pingData = {
+  // HOST
+  276: 'HOST',   // Germany
+
+  // Measured
+  528: 8,        // Netherlands
+  250: 14,       // France
+  756: 12,       // Switzerland
+  40:  11,       // Austria
+  826: 18,       // United Kingdom
+  616: 31,       // Poland
+  578: 22,       // Norway
+  705: 24,       // Slovenia
+  642: 28,       // Romania
+  100: 25,       // Bulgaria
+  246: 28,       // Finland
+  383: 38,       // Kosovo (FIPS — handled separately)
+  752: 21,       // Sweden
+  724: 32,       // Spain
+  792: 34,       // Turkey
+  376: 37,       // Israel
+  300: 80,       // Greece
+  196: 80,       // Cyprus
+  504: 74,       // Morocco
+  784: 139,      // UAE
+  356: 154,      // India
+  404: 158,      // Kenya
+  288: 106,      // Ghana
+  702: 155,      // Singapore
+  360: 166,      // Indonesia
+  50:  220,      // Bangladesh
+  764: 210,      // Thailand
+  344: 217,      // Hong Kong
+  158: 242,      // Taiwan
+  392: 254,      // Japan
+  36:  251,      // Australia
+  156: 290,      // China
+  840: 45,       // USA
+  124: 117,      // Canada
+  170: 152,      // Colombia
+  76:  211,      // Brazil
+  152: 206,      // Chile
+  600: 186,      // Paraguay
+  710: 176,      // South Africa
+  554: 278,      // New Zealand
+
+  // Measured - but some parts are estimated.
+  56:  8,        // Belgium
+  442: 8,        // Luxembourg
+  208: 15,       // Denmark
+  203: 18,       // Czech Republic
+  703: 18,       // Slovakia
+  348: 20,       // Hungary
+  191: 35,       // Croatia
+  688: 39,       // Serbia
+  70:  29,       // Bosnia and Herzegovina
+  8:   34,       // Albania
+  807: 33,       // North Macedonia
+  499: 35,       // Montenegro
+  380: 18,       // Italy
+  620: 260,      // Portugal
+  372: 20,       // Ireland
+  440: 35,       // Lithuania
+  428: 33,       // Latvia
+  233: 38,       // Estonia
+  112: 35,       // Belarus
+  804: 35,       // Ukraine
+  643: 40,       // Russia (whole; Asian part conceptually split but we use one ID)
+  398: 100,      // Kazakhstan
+  860: 125,      // Uzbekistan
+  795: 117,      // Turkmenistan
+  762: 163,      // Tajikistan
+  417: 199,      // Kyrgyzstan
+  586: 2564,      // Pakistan
+  4:   1951,      // Afghanistan
+  364: 76,       // Iran
+  368: 62,       // Iraq
+  760: 68,       // Syria
+  422: 69,       // Lebanon
+  400: 69,       // Jordan
+  682: 74,       // Saudi Arabia
+  414: 97,       // Kuwait
+  634: 93,       // Qatar
+  48:  90,       // Bahrain
+  512: 99,       // Oman
+  887: 103,       // Yemen
+  818: 65,       // Egypt
+  434: 79,       // Lib
+  788: 74,       // Tunisia
+  12:  77,       // Algeria
+  729: 140,      // Sudan
+  231: 140,      // Ethiopia
+  706: 140,      // Somalia
+  834: 160,      // Tanzania
+  800: 160,      // Uganda
+  646: 160,      // Rwanda
+  508: 160,      // Mozambique
+  716: 170,      // Zimbabwe
+  894: 170,      // Zambia
+  72:  170,      // Botswana
+  516: 170,      // Namibia
+  566: 110,      // Nigeria
+  120: 110,      // Cameroon
+  686: 110,      // Senegal
+  384: 110,      // Ivory Coast (Côte d'Ivoire)
+  180: 140,      // DR Congo
+  140: 140,      // Central African Republic
+  24:  160,      // Angola
+  450: 180,      // Madagascar
+  484: 125,      // Mexico
+  320: 135,      // Guatemala
+  340: 135,      // Honduras
+  222: 135,      // El Salvador
+  558: 135,      // Nicaragua
+  188: 135,      // Costa Rica
+  591: 135,      // Panama
+  192: 130,      // Cuba
+  214: 130,      // Dominican Republic
+  388: 130,      // Jamaica
+  630: 130,      // Puerto Rico
+  332: 130,      // Haiti
+  862: 170,      // Venezuela
+  218: 170,      // Ecuador
+  604: 170,      // Peru
+  68:  170,      // Bolivia
+  32:  200,      // Argentina
+  858: 200,      // Uruguay
+  304: 110,      // Greenland
+  352: 25,       // Iceland
+  104: 190,      // Myanmar
+  704: 190,      // Vietnam
+  116: 190,      // Cambodia
+  418: 190,      // Laos
+  458: 190,      // Malaysia
+  608: 190,      // Philippines
+  524: 160,      // Nepal
+  144: 160,      // Sri Lanka
+  462: 160,      // Maldives
+  496: 200,      // Mongolia
+  408: 240,      // North Korea
+  410: 240,      // South Korea
+  598: 270,      // Papua New Guinea
+  242: 270,      // Fiji
+  882: 270,      // Samoa
+  776: 270,      // Tonga
+
+  // Additional African/other countries NOT MEASURED
+  204: 110,      // Benin
+  854: 110,      // Burkina Faso
+  324: 110,      // Guinea
+  430: 110,      // Liberia
+  466: 110,      // Mali
+  478: 110,      // Mauritania
+  562: 110,      // Niger
+  694: 110,      // Sierra Leone
+  768: 110,      // Togo
+  266: 140,      // Gabon
+  178: 140,      // Republic of Congo
+  174: 180,      // Comoros
+  638: 180,      // Réunion
+  108: 160,      // Burundi
+  262: 140,      // Djibouti
+  232: 140,      // Eritrea
+  174: 180,      // Comoros
+  426: 170,      // Lesotho
+  748: 170,      // Eswatini (Swaziland)
+  516: 170,      // Namibia
+  624: 110,      // Guinea-Bissau
+  132: 110,      // Cape Verde
+
+  // Caribbean  Pacific NOT MEASURED
+  28:  130,      // Antigua and Barbuda
+  52:  130,      // Barbados
+  84:  135,      // Belize
+  308: 130,      // Grenada
+  659: 130,      // Saint Kitts and Nevis
+  662: 130,      // Saint Lucia
+  670: 130,      // Saint Vincent
+  740: 130,      // Suriname
+  328: 170,      // Guyana
+  90:  270,      // Solomon Islands
+  548: 270,      // Vanuatu
+};
+
+function pingColor(ping) {
+  if (ping === 'HOST') return '#1a3a6e';
+  if (ping === undefined || ping === null) return '#3a3a3a';
+  if (ping < 15)  return '#145214';
+  if (ping < 25)  return '#27a827';
+  if (ping < 50)  return '#27a827';
+  if (ping < 80)  return '#e8c800';
+  if (ping < 150) return '#d06000';
+  if (ping < 250) return '#bb1a00';
+  return '#3a0000';
+}
+
+function pingLabel(ping) {
+  if (ping === 'HOST') return 'Ping: HOST';
+  if (ping === undefined || ping === null) return 'Ping: no data';
+  return `Ping: ${ping} ms`;
+}
+
+const svg = d3.select('#map');
+const tooltip = d3.select('#tooltip');
+const width  = window.innerWidth;
+const height = window.innerHeight;
+
+svg.attr('viewBox', `0 0 ${width} ${height}`)
+   .attr('preserveAspectRatio', 'xMidYMid meet');
+
+const projection = d3.geoNaturalEarth1()
+  .scale(width / 6.2)
+  .translate([width / 2, height / 2]);
+
+const path = d3.geoPath().projection(projection);
+
+const g = svg.append('g');
+
+// Ocean background
+g.append('path')
+  .datum({type: 'Sphere'})
+  .attr('class', 'sphere')
+  .attr('d', path);
+
+// Zoom & Pan
+const zoom = d3.zoom()
+  .scaleExtent([0.5, 20])
+  .on('zoom', (event) => {
+    g.attr('transform', event.transform);
+  });
+
+svg.call(zoom);
+
+// Load and render map
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
+  .then(r => r.json())
+  .then(world => {
+    const countries = topojson.feature(world, world.objects.countries);
+
+    g.selectAll('.country')
+      .data(countries.features)
+      .enter()
+      .append('path')
+      .attr('class', 'country')
+      .attr('d', path)
+      .attr('fill', d => {
+        const id = +d.id;
+        const ping = pingData[id];
+        return pingColor(ping);
+      })
+      .on('mouseenter', (event, d) => {
+        const ping = pingData[+d.id];
+        tooltip.style('display', 'block').text(pingLabel(ping));
+      })
+      .on('mousemove', (event) => {
+        tooltip
+          .style('left', `${event.clientX + 12}px`)
+          .style('top', `${event.clientY + 12}px`);
+      })
+      .on('mouseleave', () => {
+        tooltip.style('display', 'none');
+      });
+  });
+</script>
+</body>
+</html>
