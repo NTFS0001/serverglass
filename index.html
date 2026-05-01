@@ -121,7 +121,7 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 <script>
-// Numeric ISO 3166-1 codes → ping ms (or 'HOST')
+// isos
 const pingData = {
   // HOST
   276: 'HOST',   // Germany
@@ -168,9 +168,9 @@ const pingData = {
   710: 176,      // South Africa
   554: 278,      // New Zealand
 
-  // Measured - but some parts are estimated.
+  // Measured/Estimated
   56:  8,        // Belgium
-  442: 8,        // Luxembourg
+  442: 5,        // Luxembourg
   208: 15,       // Denmark
   203: 18,       // Czech Republic
   703: 18,       // Slovakia
@@ -189,7 +189,7 @@ const pingData = {
   233: 38,       // Estonia
   112: 35,       // Belarus
   804: 35,       // Ukraine
-  643: 40,       // Russia (whole; Asian part conceptually split but we use one ID)
+  643: 40,       // Russia (whole)
   398: 100,      // Kazakhstan
   860: 125,      // Uzbekistan
   795: 117,      // Turkmenistan
@@ -268,7 +268,7 @@ const pingData = {
   882: 270,      // Samoa
   776: 270,      // Tonga
 
-  // Additional African/other countries NOT MEASURED
+  // NOT MEASURED
   204: 110,      // Benin
   854: 110,      // Burkina Faso
   324: 110,      // Guinea
@@ -292,7 +292,7 @@ const pingData = {
   624: 110,      // Guinea-Bissau
   132: 110,      // Cape Verde
 
-  // Caribbean  Pacific NOT MEASURED
+  // Caribbean Pacific NOT MEASURED
   28:  130,      // Antigua and Barbuda
   52:  130,      // Barbados
   84:  135,      // Belize
